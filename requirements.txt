@@ -1,0 +1,20 @@
+# PolicyBot AI – Python Dependencies
+
+# Web Scraping
+selenium==4.18.1
+webdriver-manager==4.0.1
+
+# ML / NLP
+scikit-learn==1.4.2
+numpy==1.26.4
+scipy==1.13.0
+
+# API Backend
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.1
+python-multipart==0.0.9
+
+# Utilities
+python-dotenv==1.0.1
+requests==2.31.0

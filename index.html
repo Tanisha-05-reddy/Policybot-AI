@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PolicyBot AI – Government Schemes Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  /* ─── Design tokens ───────────────────────────────── */
+  :root {
+    --navy:       #0b1426;
+    --navy-mid:   #111d35;
+    --navy-card:  #162040;
+    --navy-hover: #1c2a54;
+    --saffron:    #f97316;
+    --saffron-glow: rgba(249,115,22,.25);
+    --green:      #22c55e;
+    --green-glow: rgba(34,197,94,.18);
+    --white:      #f0f4ff;
+    --muted:      #8898b8;
+    --border:     rgba(255,255,255,.07);
+    --glass:      rgba(22,32,64,.7);
+    --radius:     16px;
+    --radius-sm:  10px;
+    --font:       'Sora', sans-serif;
+    --mono:       'JetBrains Mono', monospace;
+  }
+
+  /* ─── Reset & Base ───────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: var(--font);
+    background: var(--navy);
+    color: var(--white);
+    overflow: hidden;
+  }
+
+  /* ─── Animated background ─────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 10% 20%, rgba(249,115,22,.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 85% 75%, rgba(34,197,94,.10) 0%, transparent 60%),
+      radial-gradient(ellipse 70% 70% at 50% 50%, rgba(11,20,38,1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── Layout ──────────────────────────────────────── */
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* ─── Header ──────────────────────────────────────── */
+  header {
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-icon {
+    width: 42px; height: 42px;
+    background: linear-gradient(135deg, var(--saffron), #f59e0b);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 20px var(--saffron-glow);
+    animation: iconPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes iconPulse {
+    0%, 100% { box-shadow: 0 0 20px var(--saffron-glow); }
+    50%       { box-shadow: 0 0 35px rgba(249,115,22,.45); }
+  }
+
+  .brand-text h1 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -.5px;
+    line-height: 1;
+  }
+
+  .brand-text span {
+    font-size: .7rem;
+    color: var(--muted);
+    font-weight: 400;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .header-badges {
+    display: flex;
+    gap: 8px;
+  }
+
+  .badge {
+    font-size: .68rem;
+    font-family: var(--mono);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid;
+    font-weight: 500;
+    letter-spacing: .5px;
+  }
+
+  .badge-green { color: var(--green); border-color: var(--green); background: var(--green-glow); }
+  .badge-orange { color: var(--saffron); border-color: var(--saffron); background: var(--saffron-glow); }
+  .badge-confidence { background: rgba(34,197,94,.1); color: var(--green); border-color: rgba(34,197,94,.3); }
+
+  /* ─── Category pills ──────────────────────────────── */
+  .category-bar {
+    padding: 14px 28px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11,20,38,.5);
+  }
+
+  .category-bar::-webkit-scrollbar { display: none; }
+
+  .pill {
+    flex-shrink: 0;
+    font-size: .72rem;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,.04);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+
+  .pill:hover, .pill.active {
+    border-color: var(--saffron);
+    color: var(--saffron);
+    background: var(--saffron-glow);
+  }
+
+  /* ─── Messages ────────────────────────────────────── */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--navy-hover) transparent;
+  }
+
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--navy-hover); border-radius: 4px; }
+
+  .msg {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    animation: msgIn .35s cubic-bezier(.22,.68,0,1.2) both;
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .avatar-bot { background: linear-gradient(135deg, var(--saffron), #f59e0b); box-shadow: 0 0 16px var(--saffron-glow); }
+  .avatar-user { background: linear-gradient(135deg, #3b82f6, #6366f1); box-shadow: 0 0 16px rgba(99,102,241,.3); }
+
+  .bubble {
+    max-width: 74%;
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    line-height: 1.65;
+    font-size: .875rem;
+  }
+
+  .bubble-bot {
+    background: var(--navy-card);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+  }
+
+  .bubble-user {
+    background: linear-gradient(135deg, #1e3a8a, #1e40af);
+    border: 1px solid rgba(99,130,241,.2);
+    border-top-right-radius: 4px;
+    color: #e0e7ff;
+  }
+
+  /* ─── Backend Response UI ────────────────────────── */
+  .intent-chip {
+    font-size: .65rem;
+    font-family: var(--mono);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-weight: 500;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+
+  .confidence-badge {
+    font-size: .62rem;
+    padding: 2px 6px;
+    margin-left: 6px;
+  }
+
+  .confidence-high { background: rgba(34,197,94,.15); color: var(--green); border: 1px solid var(--green-glow); }
+  .confidence-med { background: rgba(249,115,22,.15); color: var(--saffron); border: 1px solid var(--saffron-glow); }
+  .confidence-low { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid rgba(239,68,68,.3); }
+
+  .scheme-list {
+    margin-top: 12px;
+  }
+
+  .scheme-item {
+    background: rgba(255,255,255,.03);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+
+  /* ─── Typing indicator ────────────────────────────── */
+  .typing-dot {
+    width: 7px; height: 7px;
+    background: var(--muted);
+    border-radius: 50%;
+    display: inline-block;
+    animation: typingBounce 1.2s ease-in-out infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+
+  @keyframes typingBounce {
+    0%, 80%, 100% { transform: scale(.7); opacity: .5; }
+    40%           { transform: scale(1);  opacity: 1; }
+  }
+
+  /* ─── Input bar ───────────────────────────────────── */
+  .input-area {
+    padding: 16px 28px 22px;
+    border-top: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+  }
+
+  .suggestions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .suggestions::-webkit-scrollbar { display: none; }
+
+  .suggestion {
+    flex-shrink: 0;
+    font-size: .72rem;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,.04);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .2s;
+  }
+
+  .suggestion:hover {
+    border-color: var(--saffron);
+    color: var(--white);
+    background: var(--saffron-glow);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  textarea {
+    flex: 1;
+    background: var(--navy-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--white);
+    font-family: var(--font);
+    font-size: .875rem;
+    padding: 13px 16px;
+    resize: none;
+    min-height: 50px;
+    max-height: 130px;
+    line-height: 1.5;
+    transition: border-color .2s;
+    outline: none;
+    overflow-y: auto;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  textarea:focus {
+    border-color: rgba(249,115,22,.5);
+    box-shadow: 0 0 0 3px rgba(249,115,22,.08);
+  }
+
+  .send-btn {
+    width: 50px; height: 50px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: linear-gradient(135deg, var(--saffron), #f59e0b);
+    color: #fff;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: all .2s;
+    box-shadow: 0 4px 14px var(--saffron-glow);
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--saffron-glow); }
+  .send-btn:active { transform: translateY(0); }
+  .send-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  /* ─── Welcome screen ─────────────────────────────── */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    gap: 16px;
+    animation: fadeIn .5s ease both;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+
+  .welcome-icon {
+    font-size: 52px;
+    animation: iconPulse 3s ease-in-out infinite;
+  }
+
+  .welcome h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--white), var(--saffron));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .welcome p {
+    color: var(--muted);
+    font-size: .9rem;
+    max-width: 420px;
+    line-height: 1.65;
+  }
+
+  .quick-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: 540px;
+    margin-top: 8px;
+  }
+
+  .quick-card {
+    background: var(--navy-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all .2s;
+    text-align: left;
+  }
+
+  .quick-card:hover {
+    border-color: var(--saffron);
+    background: var(--navy-hover);
+    transform: translateY(-2px);
+  }
+
+  .quick-card-icon { font-size: 22px; margin-bottom: 6px; }
+
+  .quick-card p {
+    font-size: .78rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .quick-card strong {
+    font-size: .82rem;
+    color: var(--white);
+    display: block;
+    margin-bottom: 3px;
+  }
+
+  /* ─── Error state ─────────────────────────────────── */
+  .error-bubble {
+    background: rgba(239,68,68,.1);
+    border: 1px solid rgba(239,68,68,.3);
+    color: #fca5a5;
+  }
+
+  /* ─── Backend status indicator ────────────────────── */
+  .status-indicator {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: .7rem;
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🏛️</div>
+      <div class="brand-text">
+        <h1>PolicyBot <span style="color:var(--saffron)">AI</span></h1>
+        <span>Government Schemes Assistant</span>
+      </div>
+    </div>
+    <div class="header-badges">
+      <span class="badge badge-green" id="statusBadge">● Backend Loading...</span>
+      <span class="badge badge-orange">Local AI</span>
+    </div>
+  </header>
+
+  <!-- ── Category pills ── -->
+  <div class="category-bar" id="categoryBar">
+    <button class="pill active" onclick="filterCategory(this,'all')">🌐 All Schemes</button>
+    <button class="pill" onclick="filterCategory(this,'Agriculture')">🌾 Agriculture</button>
+    <button class="pill" onclick="filterCategory(this,'Health')">🏥 Health</button>
+    <button class="pill" onclick="filterCategory(this,'Housing')">🏠 Housing</button>
+    <button class="pill" onclick="filterCategory(this,'Education')">📚 Education</button>
+    <button class="pill" onclick="filterCategory(this,'Business')">💼 Business</button>
+    <button class="pill" onclick="filterCategory(this,'Women')">👩 Women</button>
+    <button class="pill" onclick="filterCategory(this,'Savings')">💰 Savings</button>
+    <button class="pill" onclick="filterCategory(this,'Pension')">🧓 Pension</button>
+    <button class="pill" onclick="filterCategory(this,'Banking')">🏦 Banking</button>
+  </div>
+
+  <!-- ── Messages ── -->
+  <div class="messages" id="messages">
+    <!-- Welcome screen shown on load -->
+    <div class="welcome" id="welcomeScreen">
+      <div class="welcome-icon">🇮🇳</div>
+      <h2>Namaste! I'm PolicyBot AI</h2>
+      <p>✅ Backend connected! Ask me about government schemes — eligibility, benefits, how to apply, documents needed, or anything else.<br><small>Make sure <code>uvicorn api:app --reload</code> is running on port 8000.</small></p>
+      <div class="quick-grid">
+        <div class="quick-card" onclick="sendQuick('Tell me about PM-KISAN')">
+          <div class="quick-card-icon">🌾</div>
+          <strong>PM-KISAN</strong>
+          <p>₹6,000/year farmer income support</p>
+        </div>
+        <div class="quick-card" onclick="sendQuick('Ayushman Bharat eligibility')">
+          <div class="quick-card-icon">🏥</div>
+          <strong>Ayushman Bharat</strong>
+          <p>₹5 lakh health insurance</p>
+        </div>
+        <div class="quick-card" onclick="sendQuick('Mudra loan how to apply')">
+          <div class="quick-card-icon">💼</div>
+          <strong>MUDRA Loan</strong>
+          <p>Up to ₹10 lakh business loans</p>
+        </div>
+        <div class="quick-card" onclick="sendQuick('girl child schemes')">
+          <div class="quick-card-icon">👧</div>
+          <strong>Girl Child</strong>
+          <p>Sukanya Samriddhi, BBBP</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Input bar ── -->
+  <div class="input-area">
+    <div class="suggestions" id="suggestions">
+      <button class="suggestion" onclick="sendQuick('farmer schemes')">🌾 Farmer schemes</button>
+      <button class="suggestion" onclick="sendQuick('health insurance BPL')">🏥 Health insurance</button>
+      <button class="suggestion" onclick="sendQuick('housing scheme poor')">🏠 Housing schemes</button>
+      <button class="suggestion" onclick="sendQuick('skill training youth')">📚 Skill development</button>
+      <button class="suggestion" onclick="sendQuick('retirement pension')">🧓 Pension schemes</button>
+    </div>
+    <div class="input-row">
+      <textarea
+        id="msgInput"
+        placeholder="Ask about schemes, eligibility, benefits, applications..."
+        rows="1"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ──────────────────────────────────────────────
+   PolicyBot AI – Fixed Frontend (Local FastAPI Backend)
+   POST /chat endpoint integration
+────────────────────────────────────────────── */
+
+// Backend API endpoint
+const API_BASE = 'http://localhost:8000';
+
+// ── State ────────────────────────────────
+let isLoading = false;
+let currentCategory = 'all';
+
+// ── Helpers ────────────────────────────────
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function scrollToBottom() {
+  document.getElementById('messages').scrollTo({ top: document.getElementById('messages').scrollHeight, behavior: 'smooth' });
+}
+
+function hideWelcome() {
+  document.getElementById('welcomeScreen').style.display = 'none';
+}
+
+function filterCategory(el, category) {
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  currentCategory = category;
+  
+  const hint = category === 'all' ? 'Ask about any government scheme…' : `Ask about ${category.toLowerCase()} schemes…`;
+  document.getElementById('msgInput').placeholder = hint;
+}
+
+// ── Status check ─────────────────────────
+async function checkBackendStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/status`);
+    const status = await res.json();
+    const badge = document.getElementById('statusBadge');
+    if (status.status === 'ready') {
+      badge.textContent = '● Backend Ready';
+      badge.className = 'badge badge-green';
+    } else {
+      badge.textContent = '● Backend Loading…';
+      badge.className = 'badge badge-orange';
+    }
+    return status.status === 'ready';
+  } catch {
+    document.getElementById('statusBadge').textContent = '● Backend Offline';
+    document.getElementById('statusBadge').className = 'badge error-bubble';
+    return false;
+  }
+}
+
+// ── Message rendering ──────────────────────
+function renderMarkdown(text) {
+  return text
+    .replace(/###\s+(.+)/g, '<h3>$1</h3>')
+    .replace(/##\s+(.+)/g, '<h2 style="font-size:1rem;margin-bottom:8px">$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1 ↗</a>')
+    .replace(/^•\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+    .replace(/^- \s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+    .replace(/^(\d+)\.\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px"><strong>$1.</strong> $2</div>')
+    .replace(/^---$/gm, '<hr style="margin:12px 0;border:none;border-top:1px solid var(--border);">')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+function addMessage(role, data, fullData = null) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = `avatar avatar-${role === 'user' ? 'user' : 'bot'}`;
+  avatar.textContent = role === 'user' ? '👤' : '🏛️';
+
+  const bubble = document.createElement('div');
+  bubble.className = `bubble bubble-${role === 'user' ? 'user' : 'bot'}`;
+
+  if (role === 'bot' && fullData) {
+    // Intent + Confidence chip
+    const chipRow = document.createElement('div');
+    chipRow.style.marginBottom = '8px';
+    
+    const intentChip = document.createElement('span');
+    intentChip.className = 'intent-chip';
+    intentChip.style.background = `rgba(249,115,22,.12)`;
+    intentChip.style.color = `var(--saffron)`;
+    intentChip.style.border = `1px solid var(--saffron-glow)`;
+    intentChip.textContent = `🔍 ${fullData.intent}`;
+    
+    const confBadge = document.createElement('span');
+    confBadge.className = `confidence-badge ${fullData.confidence > 0.7 ? 'confidence-high' : fullData.confidence > 0.4 ? 'confidence-med' : 'confidence-low'}`;
+    confBadge.textContent = `${Math.round(fullData.confidence * 100)}%`;
+    
+    chipRow.appendChild(intentChip);
+    chipRow.appendChild(confBadge);
+    bubble.appendChild(chipRow);
+
+    // Schemes list
+    if (fullData.schemes && fullData.schemes.length > 0) {
+      const schemesDiv = document.createElement('div');
+      schemesDiv.className = 'scheme-list';
+      schemesDiv.innerHTML = `<strong>📋 Found ${fullData.schemes.length} matching scheme(s):</strong><br><br>`;
+      
+      fullData.schemes.forEach(scheme => {
+        const schemeDiv = document.createElement('div');
+        schemeDiv.className = 'scheme-item';
+        schemeDiv.innerHTML = `
+          <h4 style="margin:0 0 8px 0;color:var(--saffron);font-size:1rem;">${scheme.title}</h4>
+          <div style="color:#c7d7ff;font-size:.85rem;line-height:1.55;">${scheme.description || 'No description available'}</div>
+          ${scheme.ministry ? `<div style="margin-top:8px;font-size:.78rem;color:var(--muted);"><strong>Ministry:</strong> ${scheme.ministry}</div>` : ''}
+          ${scheme.url ? `<a href="${scheme.url}" target="_blank" rel="noopener" class="scheme-link" style="display:inline-flex;margin-top:8px;">Official Website ↗</a>` : ''}
+        `;
+        schemesDiv.appendChild(schemeDiv);
+      });
+      
+      bubble.appendChild(schemesDiv);
+    }
+  }
+
+  const contentDiv = document.createElement('div');
+  contentDiv.innerHTML = renderMarkdown(data.response || data);
+  bubble.appendChild(contentDiv);
+
+  div.appendChild(avatar);
+  div.appendChild(bubble);
+  msgs.appendChild(div);
+  scrollToBottom();
+}
+
+function addTypingIndicator() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.id = 'typingIndicator';
+  div.className = 'msg bot';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar avatar-bot';
+  avatar.textContent = '🏛️';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble bubble-bot';
+  bubble.innerHTML = `
+    <div class="typing-indicator" style="padding:8px 0;">
+      <span class="typing-dot"></span>
+      <span class="typing-dot"></span>
+      <span class="typing-dot"></span>
+      <span style="color:var(--muted);font-size:.8rem;margin-left:8px;">Analyzing schemes...</span>
+    </div>`;
+
+  div.appendChild(avatar);
+  div.appendChild(bubble);
+  msgs.appendChild(div);
+  scrollToBottom();
+}
+
+function removeTypingIndicator() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+// ── Local FastAPI /chat endpoint ─────────
+async function callLocalAPI(message, top_k = 3) {
+  const response = await fetch(`${API_BASE}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, top_k })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Backend Error ${response.status}: ${errorText}`);
+  }
+
+  return await response.json();
+}
+
+// ── Main send flow ─────────────────────────
+async function sendMessage() {
+  if (isLoading) return;
+
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  hideWelcome();
+  isLoading = true;
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+
+  addMessage('user', text);
+  addTypingIndicator();
+
+  try {
+    const backendResponse = await callLocalAPI(text);
+    removeTypingIndicator();
+    addMessage('bot', backendResponse, backendResponse);
+  } catch (err) {
+    removeTypingIndicator();
+    let errorMsg = `⚠️ Connection error: ${err.message}`;
+    
+    if (err.message.includes('503')) {
+      errorMsg = `🚫 Backend not ready. Run: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --host 0.0.0.0 --port 8000 --reload</code><br><br>Then refresh this page.`;
+    } else if (err.message.includes('Failed to fetch')) {
+      errorMsg = `🌐 Backend offline (port 8000). Start with: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --reload</code>`;
+    }
+    
+    const errorBubble = document.createElement('div');
+    errorBubble.className = 'bubble bubble-bot error-bubble';
+    errorBubble.innerHTML = renderMarkdown(errorMsg);
+    
+    const msgs = document.getElementById('messages');
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'msg bot';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar avatar-bot';
+    avatar.textContent = '⚠️';
+    msgDiv.appendChild(avatar);
+    msgDiv.appendChild(errorBubble);
+    msgs.appendChild(msgDiv);
+    scrollToBottom();
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  input.focus();
+}
+
+function sendQuick(q) {
+  document.getElementById('msgInput').value = q;
+  setTimeout(() => sendMessage(), 50);
+}
+
+// ── Init sequence ─────────────────────────
+async function init() {
+  await checkBackendStatus();
+  setInterval(checkBackendStatus, 3000); // Poll status every 3s
+  document.getElementById('msgInput').focus();
+}
+
+// ── Markdown helpers preserved ─────────────
+function renderMarkdown(text) {
+  return text
+    .replace(/###\s+(.+)/g, '<h3>$1</h3>')
+    .replace(/##\s+(.+)/g, '<h2 style="font-size:1rem;margin-bottom:8px">$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1 ↗</a>')
+    .replace(/^•\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+    .replace(/^- \s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+    .replace(/^(\d+)\.\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px"><strong>$1.</strong> $2</div>')
+    .replace(/^---$/gm, '<hr style="margin:12px 0;border:none;border-top:1px solid var(--border);">')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+init();
+</script>
+</body>
+</html>
+

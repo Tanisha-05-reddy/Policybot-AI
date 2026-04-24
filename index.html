@@ -26,7 +26,16 @@
     --font:       'Sora', sans-serif;
     --mono:       'JetBrains Mono', monospace;
   }
-
+  body.light {
+    --navy: #f5f7fb;
+    --navy-mid: #ffffff;
+    --navy-card: #ffffff;
+    --navy-hover: #eef2ff;
+    --white: #0b1426;
+    --muted: #4b5563;
+    --border: rgba(0,0,0,.08);
+    --glass: rgba(255,255,255,.8);
+  }
   /* ─── Reset & Base ───────────────────────────────── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -111,6 +120,7 @@
   .header-badges {
     display: flex;
     gap: 8px;
+    align-items: center;
   }
 
   .badge {
@@ -436,19 +446,6 @@
     border: 1px solid rgba(239,68,68,.3);
     color: #fca5a5;
   }
-
-  /* ─── Backend status indicator ────────────────────── */
-  .status-indicator {
-    position: fixed;
-    top: 10px;
-    right: 10px;
-    z-index: 1000;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    font-size: .7rem;
-    font-family: var(--mono);
-    font-weight: 500;
-  }
 </style>
 </head>
 <body>
@@ -463,9 +460,18 @@
         <span>Government Schemes Assistant</span>
       </div>
     </div>
+
     <div class="header-badges">
       <span class="badge badge-green" id="statusBadge">● Backend Loading...</span>
       <span class="badge badge-orange">Local AI</span>
+      <button onclick="toggleTheme()" style="
+        background:var(--navy-card);
+        border:1px solid var(--border);
+        color:var(--white);
+        padding:5px 10px;
+        border-radius:8px;
+        cursor:pointer;
+      ">🌗</button>
     </div>
   </header>
 
@@ -485,7 +491,6 @@
 
   <!-- ── Messages ── -->
   <div class="messages" id="messages">
-    <!-- Welcome screen shown on load -->
     <div class="welcome" id="welcomeScreen">
       <div class="welcome-icon">🇮🇳</div>
       <h2>Namaste! I'm PolicyBot AI</h2>
@@ -539,278 +544,257 @@
 </div>
 
 <script>
-/* ──────────────────────────────────────────────
-   PolicyBot AI – Fixed Frontend (Local FastAPI Backend)
-   POST /chat endpoint integration
-────────────────────────────────────────────── */
-
-// Backend API endpoint
-const API_BASE = 'http://localhost:8000';
-
-// ── State ────────────────────────────────
-let isLoading = false;
-let currentCategory = 'all';
-
-// ── Helpers ────────────────────────────────
-function autoResize(el) {
-  el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
-}
-
-function handleKey(e) {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    sendMessage();
+  function toggleTheme() {
+    document.body.classList.toggle("light");
+    localStorage.setItem("theme", document.body.classList.contains("light") ? "light" : "dark");
   }
-}
 
-function scrollToBottom() {
-  document.getElementById('messages').scrollTo({ top: document.getElementById('messages').scrollHeight, behavior: 'smooth' });
-}
+  (function () {
+    const saved = localStorage.getItem("theme");
+    if (saved === "light") document.body.classList.add("light");
+  })();
 
-function hideWelcome() {
-  document.getElementById('welcomeScreen').style.display = 'none';
-}
+  const API_BASE = 'http://127.0.0.1:8000';
 
-function filterCategory(el, category) {
-  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
-  currentCategory = category;
-  
-  const hint = category === 'all' ? 'Ask about any government scheme…' : `Ask about ${category.toLowerCase()} schemes…`;
-  document.getElementById('msgInput').placeholder = hint;
-}
+  let isLoading = false;
+  let currentCategory = 'all';
 
-// ── Status check ─────────────────────────
-async function checkBackendStatus() {
-  try {
-    const res = await fetch(`${API_BASE}/status`);
-    const status = await res.json();
-    const badge = document.getElementById('statusBadge');
-    if (status.status === 'ready') {
-      badge.textContent = '● Backend Ready';
-      badge.className = 'badge badge-green';
-    } else {
-      badge.textContent = '● Backend Loading…';
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function scrollToBottom() {
+    document.getElementById('messages').scrollTo({ top: document.getElementById('messages').scrollHeight, behavior: 'smooth' });
+  }
+
+  function hideWelcome() {
+    document.getElementById('welcomeScreen').style.display = 'none';
+  }
+
+  function filterCategory(el, category) {
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    currentCategory = category;
+    const hint = category === 'all' ? 'Ask about any government scheme…' : `Ask about ${category.toLowerCase()} schemes…`;
+    document.getElementById('msgInput').placeholder = hint;
+  }
+
+  async function checkBackendStatus() {
+    try {
+      const res = await fetch(`${API_BASE}/status`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Bad response");
+      const status = await res.json();
+      const badge = document.getElementById('statusBadge');
+      if (status.status === 'ready') {
+        badge.textContent = '● Backend Ready';
+        badge.className = 'badge badge-green';
+      } else {
+        badge.textContent = '● Backend Loading…';
+        badge.className = 'badge badge-orange';
+      }
+      return true;
+    } catch (err) {
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = '● Backend Offline';
       badge.className = 'badge badge-orange';
-    }
-    return status.status === 'ready';
-  } catch {
-    document.getElementById('statusBadge').textContent = '● Backend Offline';
-    document.getElementById('statusBadge').className = 'badge error-bubble';
-    return false;
-  }
-}
-
-// ── Message rendering ──────────────────────
-function renderMarkdown(text) {
-  return text
-    .replace(/###\s+(.+)/g, '<h3>$1</h3>')
-    .replace(/##\s+(.+)/g, '<h2 style="font-size:1rem;margin-bottom:8px">$1</h2>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1 ↗</a>')
-    .replace(/^•\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
-    .replace(/^- \s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
-    .replace(/^(\d+)\.\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px"><strong>$1.</strong> $2</div>')
-    .replace(/^---$/gm, '<hr style="margin:12px 0;border:none;border-top:1px solid var(--border);">')
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n/g, '<br>');
-}
-
-function addMessage(role, data, fullData = null) {
-  const msgs = document.getElementById('messages');
-  const div = document.createElement('div');
-  div.className = `msg ${role}`;
-
-  const avatar = document.createElement('div');
-  avatar.className = `avatar avatar-${role === 'user' ? 'user' : 'bot'}`;
-  avatar.textContent = role === 'user' ? '👤' : '🏛️';
-
-  const bubble = document.createElement('div');
-  bubble.className = `bubble bubble-${role === 'user' ? 'user' : 'bot'}`;
-
-  if (role === 'bot' && fullData) {
-    // Intent + Confidence chip
-    const chipRow = document.createElement('div');
-    chipRow.style.marginBottom = '8px';
-    
-    const intentChip = document.createElement('span');
-    intentChip.className = 'intent-chip';
-    intentChip.style.background = `rgba(249,115,22,.12)`;
-    intentChip.style.color = `var(--saffron)`;
-    intentChip.style.border = `1px solid var(--saffron-glow)`;
-    intentChip.textContent = `🔍 ${fullData.intent}`;
-    
-    const confBadge = document.createElement('span');
-    confBadge.className = `confidence-badge ${fullData.confidence > 0.7 ? 'confidence-high' : fullData.confidence > 0.4 ? 'confidence-med' : 'confidence-low'}`;
-    confBadge.textContent = `${Math.round(fullData.confidence * 100)}%`;
-    
-    chipRow.appendChild(intentChip);
-    chipRow.appendChild(confBadge);
-    bubble.appendChild(chipRow);
-
-    // Schemes list
-    if (fullData.schemes && fullData.schemes.length > 0) {
-      const schemesDiv = document.createElement('div');
-      schemesDiv.className = 'scheme-list';
-      schemesDiv.innerHTML = `<strong>📋 Found ${fullData.schemes.length} matching scheme(s):</strong><br><br>`;
-      
-      fullData.schemes.forEach(scheme => {
-        const schemeDiv = document.createElement('div');
-        schemeDiv.className = 'scheme-item';
-        schemeDiv.innerHTML = `
-          <h4 style="margin:0 0 8px 0;color:var(--saffron);font-size:1rem;">${scheme.title}</h4>
-          <div style="color:#c7d7ff;font-size:.85rem;line-height:1.55;">${scheme.description || 'No description available'}</div>
-          ${scheme.ministry ? `<div style="margin-top:8px;font-size:.78rem;color:var(--muted);"><strong>Ministry:</strong> ${scheme.ministry}</div>` : ''}
-          ${scheme.url ? `<a href="${scheme.url}" target="_blank" rel="noopener" class="scheme-link" style="display:inline-flex;margin-top:8px;">Official Website ↗</a>` : ''}
-        `;
-        schemesDiv.appendChild(schemeDiv);
-      });
-      
-      bubble.appendChild(schemesDiv);
+      return false;
     }
   }
 
-  const contentDiv = document.createElement('div');
-  contentDiv.innerHTML = renderMarkdown(data.response || data);
-  bubble.appendChild(contentDiv);
-
-  div.appendChild(avatar);
-  div.appendChild(bubble);
-  msgs.appendChild(div);
-  scrollToBottom();
-}
-
-function addTypingIndicator() {
-  const msgs = document.getElementById('messages');
-  const div = document.createElement('div');
-  div.id = 'typingIndicator';
-  div.className = 'msg bot';
-
-  const avatar = document.createElement('div');
-  avatar.className = 'avatar avatar-bot';
-  avatar.textContent = '🏛️';
-
-  const bubble = document.createElement('div');
-  bubble.className = 'bubble bubble-bot';
-  bubble.innerHTML = `
-    <div class="typing-indicator" style="padding:8px 0;">
-      <span class="typing-dot"></span>
-      <span class="typing-dot"></span>
-      <span class="typing-dot"></span>
-      <span style="color:var(--muted);font-size:.8rem;margin-left:8px;">Analyzing schemes...</span>
-    </div>`;
-
-  div.appendChild(avatar);
-  div.appendChild(bubble);
-  msgs.appendChild(div);
-  scrollToBottom();
-}
-
-function removeTypingIndicator() {
-  const el = document.getElementById('typingIndicator');
-  if (el) el.remove();
-}
-
-// ── Local FastAPI /chat endpoint ─────────
-async function callLocalAPI(message, top_k = 3) {
-  const response = await fetch(`${API_BASE}/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, top_k })
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Backend Error ${response.status}: ${errorText}`);
-  }
-
-  return await response.json();
-}
-
-// ── Main send flow ─────────────────────────
-async function sendMessage() {
-  if (isLoading) return;
-
-  const input = document.getElementById('msgInput');
-  const text = input.value.trim();
-  if (!text) return;
-
-  hideWelcome();
-  isLoading = true;
-  input.value = '';
-  input.style.height = 'auto';
-  document.getElementById('sendBtn').disabled = true;
-
-  addMessage('user', text);
-  addTypingIndicator();
-
-  try {
-    const backendResponse = await callLocalAPI(text);
-    removeTypingIndicator();
-    addMessage('bot', backendResponse, backendResponse);
-  } catch (err) {
-    removeTypingIndicator();
-    let errorMsg = `⚠️ Connection error: ${err.message}`;
-    
-    if (err.message.includes('503')) {
-      errorMsg = `🚫 Backend not ready. Run: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --host 0.0.0.0 --port 8000 --reload</code><br><br>Then refresh this page.`;
-    } else if (err.message.includes('Failed to fetch')) {
-      errorMsg = `🌐 Backend offline (port 8000). Start with: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --reload</code>`;
-    }
-    
-    const errorBubble = document.createElement('div');
-    errorBubble.className = 'bubble bubble-bot error-bubble';
-    errorBubble.innerHTML = renderMarkdown(errorMsg);
-    
+  function addMessage(role, data, fullData = null) {
     const msgs = document.getElementById('messages');
-    const msgDiv = document.createElement('div');
-    msgDiv.className = 'msg bot';
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+
     const avatar = document.createElement('div');
-    avatar.className = 'avatar avatar-bot';
-    avatar.textContent = '⚠️';
-    msgDiv.appendChild(avatar);
-    msgDiv.appendChild(errorBubble);
-    msgs.appendChild(msgDiv);
+    avatar.className = `avatar avatar-${role === 'user' ? 'user' : 'bot'}`;
+    avatar.textContent = role === 'user' ? '👤' : '🏛️';
+
+    const bubble = document.createElement('div');
+    bubble.className = `bubble bubble-${role === 'user' ? 'user' : 'bot'}`;
+
+    if (role === 'bot' && fullData) {
+      const chipRow = document.createElement('div');
+      chipRow.style.marginBottom = '8px';
+
+      const intentChip = document.createElement('span');
+      intentChip.className = 'intent-chip';
+      intentChip.style.background = `rgba(249,115,22,.12)`;
+      intentChip.style.color = `var(--saffron)`;
+      intentChip.style.border = `1px solid var(--saffron-glow)`;
+      intentChip.textContent = `🔍 ${fullData.intent}`;
+
+      const confBadge = document.createElement('span');
+      confBadge.className = `confidence-badge ${fullData.confidence > 0.7 ? 'confidence-high' : fullData.confidence > 0.4 ? 'confidence-med' : 'confidence-low'}`;
+      confBadge.textContent = `${Math.round(fullData.confidence * 100)}%`;
+
+      chipRow.appendChild(intentChip);
+      chipRow.appendChild(confBadge);
+      bubble.appendChild(chipRow);
+
+      if (fullData.schemes && fullData.schemes.length > 0) {
+        const schemesDiv = document.createElement('div');
+        schemesDiv.className = 'scheme-list';
+        schemesDiv.innerHTML = `<strong>📋 Found ${fullData.schemes.length} matching scheme(s):</strong><br><br>`;
+
+        fullData.schemes.forEach(scheme => {
+          const schemeDiv = document.createElement('div');
+          schemeDiv.className = 'scheme-item';
+          schemeDiv.innerHTML = `
+            <h4 style="margin:0 0 8px 0;color:var(--saffron);font-size:1rem;">${scheme.title}</h4>
+            <div style="color:#c7d7ff;font-size:.85rem;line-height:1.55;">${scheme.description || 'No description available'}</div>
+            ${scheme.ministry ? `<div style="margin-top:8px;font-size:.78rem;color:var(--muted);"><strong>Ministry:</strong> ${scheme.ministry}</div>` : ''}
+            ${scheme.url ? `<a href="${scheme.url}" target="_blank" rel="noopener" style="display:inline-flex;margin-top:8px;color:var(--saffron);">Official Website ↗</a>` : ''}
+          `;
+          schemesDiv.appendChild(schemeDiv);
+        });
+
+        bubble.appendChild(schemesDiv);
+      }
+    }
+
+    const contentDiv = document.createElement('div');
+    contentDiv.innerHTML = renderMarkdown(data.response || data);
+    bubble.appendChild(contentDiv);
+
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    msgs.appendChild(div);
     scrollToBottom();
   }
 
-  isLoading = false;
-  document.getElementById('sendBtn').disabled = false;
-  input.focus();
-}
+  function addTypingIndicator() {
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.id = 'typingIndicator';
+    div.className = 'msg bot';
 
-function sendQuick(q) {
-  document.getElementById('msgInput').value = q;
-  setTimeout(() => sendMessage(), 50);
-}
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar avatar-bot';
+    avatar.textContent = '🏛️';
 
-// ── Init sequence ─────────────────────────
-async function init() {
-  await checkBackendStatus();
-  setInterval(checkBackendStatus, 3000); // Poll status every 3s
-  document.getElementById('msgInput').focus();
-}
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble bubble-bot';
+    bubble.innerHTML = `
+      <div class="typing-indicator" style="padding:8px 0;">
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span style="color:var(--muted);font-size:.8rem;margin-left:8px;">Analyzing schemes...</span>
+      </div>`;
 
-// ── Markdown helpers preserved ─────────────
-function renderMarkdown(text) {
-  return text
-    .replace(/###\s+(.+)/g, '<h3>$1</h3>')
-    .replace(/##\s+(.+)/g, '<h2 style="font-size:1rem;margin-bottom:8px">$1</h2>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1 ↗</a>')
-    .replace(/^•\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
-    .replace(/^- \s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
-    .replace(/^(\d+)\.\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px"><strong>$1.</strong> $2</div>')
-    .replace(/^---$/gm, '<hr style="margin:12px 0;border:none;border-top:1px solid var(--border);">')
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n/g, '<br>');
-}
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    msgs.appendChild(div);
+    scrollToBottom();
+  }
 
-init();
+  function removeTypingIndicator() {
+    const el = document.getElementById('typingIndicator');
+    if (el) el.remove();
+  }
+
+  async function callLocalAPI(message, top_k = 3) {
+    const response = await fetch(`${API_BASE}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, top_k })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Backend Error ${response.status}: ${errorText}`);
+    }
+
+    return await response.json();
+  }
+
+  async function sendMessage() {
+    if (isLoading) return;
+
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    hideWelcome();
+    isLoading = true;
+    input.value = '';
+    input.style.height = 'auto';
+    document.getElementById('sendBtn').disabled = true;
+
+    addMessage('user', text);
+    addTypingIndicator();
+
+    try {
+      const backendResponse = await callLocalAPI(text);
+      removeTypingIndicator();
+      addMessage('bot', backendResponse, backendResponse);
+    } catch (err) {
+      removeTypingIndicator();
+      let errorMsg = `⚠️ Connection error: ${err.message}`;
+
+      if (err.message.includes('503')) {
+        errorMsg = `🚫 Backend not ready. Run: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --host 0.0.0.0 --port 8000 --reload</code><br><br>Then refresh this page.`;
+      } else if (err.message.includes('Failed to fetch')) {
+        errorMsg = `🌐 Backend offline (port 8000). Start with: <code style="background:var(--navy-card);padding:2px 6px;border-radius:4px;font-size:.8rem;">uvicorn api:app --reload</code>`;
+      }
+
+      const errorBubble = document.createElement('div');
+      errorBubble.className = 'bubble bubble-bot error-bubble';
+      errorBubble.innerHTML = renderMarkdown(errorMsg);
+
+      const msgs = document.getElementById('messages');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'msg bot';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar avatar-bot';
+      avatar.textContent = '⚠️';
+      msgDiv.appendChild(avatar);
+      msgDiv.appendChild(errorBubble);
+      msgs.appendChild(msgDiv);
+      scrollToBottom();
+    }
+
+    isLoading = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+
+  function sendQuick(q) {
+    document.getElementById('msgInput').value = q;
+    setTimeout(() => sendMessage(), 50);
+  }
+
+  async function init() {
+    await checkBackendStatus();
+    setInterval(checkBackendStatus, 3000);
+    document.getElementById('msgInput').focus();
+  }
+
+  function renderMarkdown(text) {
+    return text
+      .replace(/###\s+(.+)/g, '<h3>$1</h3>')
+      .replace(/##\s+(.+)/g, '<h2 style="font-size:1rem;margin-bottom:8px">$1</h2>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1 ↗</a>')
+      .replace(/^•\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+      .replace(/^- \s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px">$1</div>')
+      .replace(/^(\d+)\.\s+(.+)$/gm, '<div style="margin-left:16px;margin-bottom:4px"><strong>$1.</strong> $2</div>')
+      .replace(/^---$/gm, '<hr style="margin:12px 0;border:none;border-top:1px solid var(--border);">')
+      .replace(/\n\n/g, '<br><br>')
+      .replace(/\n/g, '<br>');
+  }
+
+  init();
 </script>
 </body>
 </html>
-
